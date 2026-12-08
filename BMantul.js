@@ -20,6 +20,12 @@ var ballSpeedHorizon = 10; // bisa mulai dengan 0, tapi untuk test kita beri nil
 // skor
 var score = 0;
 
+// nyawa (health)
+var maxHealth = 5;       // jumlah nyawa awal
+var health = maxHealth;  // nyawa saat ini
+var lastHitTime = -10000; // waktu terakhir bola terkena dinding
+var hitCooldown = 1000;  // jeda kebal (ms) setelah terkena dinding
+
 // dinding
 var wallSpeed = 5;
 var wallInterval = 1000;
@@ -73,6 +79,46 @@ function gamePlayScreen() {
   wallAdder();
   wallHandler();
   drawScore(); // menampilkan skor di layar game
+  drawHealth(); // menampilkan nyawa di layar game
+}
+
+// Menampilkan nyawa dalam bentuk hati
+function drawHealth() {
+  noStroke();
+  for (var i = 0; i < maxHealth; i++) {
+    if (i < health) {
+      fill(229, 57, 53); // hati penuh (merah)
+    } else {
+      fill(200); // hati kosong (abu-abu)
+    }
+    drawHeart(28 + i * 30, 28, 18);
+  }
+  stroke(0);
+}
+
+// Menggambar satu hati dengan pusat (x, y)
+function drawHeart(x, y, size) {
+  beginShape();
+  vertex(x, y + size * 0.35);
+  bezierVertex(x - size * 0.7, y - size * 0.15, x - size * 0.35, y - size * 0.6, x, y - size * 0.2);
+  bezierVertex(x + size * 0.35, y - size * 0.6, x + size * 0.7, y - size * 0.15, x, y + size * 0.35);
+  endShape(CLOSE);
+}
+
+// Bola kehilangan 1 nyawa saat terkena dinding (ada jeda kebal sebentar)
+function takeDamage() {
+  if (millis() - lastHitTime > hitCooldown) {
+    health--;
+    lastHitTime = millis();
+    if (health <= 0) {
+      gameOver();
+    }
+  }
+}
+
+// Apakah bola sedang dalam masa kebal?
+function isInvincible() {
+  return millis() - lastHitTime <= hitCooldown;
 }
 
 // Menampilkan skor saat bermain
@@ -146,7 +192,11 @@ function keepInScreen() {
 
 // Buat Bola
 function drawBall() {
-  fill(ballColor); // memberikan warna pada bola
+  if (isInvincible() && floor(millis() / 100) % 2 == 0) {
+    fill(229, 57, 53); // berkedip merah saat baru terkena dinding
+  } else {
+    fill(ballColor); // memberikan warna pada bola
+  }
   ellipse(ballX, ballY, ballSize, ballSize); // membuat bola
 }
 
@@ -245,7 +295,7 @@ function watchWallCollision(index) {
     (ballY - (ballSize / 2) < wallTopY + wallTopHeight)
   ) {
     // collides with upper wall
-    gameOver();
+    takeDamage();
   }
 
   if (
@@ -255,7 +305,7 @@ function watchWallCollision(index) {
     (ballY - (ballSize / 2) < wallBottomY + wallBottomHeight)
   ) {
     // collides with lower wall
-    gameOver();
+    takeDamage();
   }
 
   // Skor bertambah 1 saat bola berhasil melewati dinding
@@ -299,6 +349,8 @@ function gameOver() {
 // Reset semua variabel untuk bermain lagi
 function restartGame() {
   score = 0;
+  health = maxHealth;
+  lastHitTime = -10000;
   lastAddTime = 0;
   ballX = width / 4;
   ballY = height / 5;
